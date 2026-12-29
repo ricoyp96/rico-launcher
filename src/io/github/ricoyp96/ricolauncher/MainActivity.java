@@ -1,0 +1,1017 @@
+package io.github.ricoyp96.ricolauncher;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.os.Build;
+import android.app.LocaleManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.content.res.Resources;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.ContactsContract;
+import android.provider.MediaStore;
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+public class MainActivity extends Activity {
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        String lang = null;
+        if (Build.VERSION.SDK_INT >= 33) {
+            LocaleManager lm = base.getSystemService(LocaleManager.class);
+            if (lm != null && !lm.getApplicationLocales().isEmpty()) {
+                lang = lm.getApplicationLocales().get(0).getLanguage();
+            }
+        }
+        if (lang == null) {
+            lang = Resources.getSystem().getConfiguration().locale.getLanguage();
+        }
+        Locale locale = ("in".equals(lang) || "id".equals(lang))
+                ? new Locale("in") : Locale.ENGLISH;
+        Configuration config = new Configuration(base.getResources().getConfiguration());
+        config.setLocale(locale);
+        super.attachBaseContext(base.createConfigurationContext(config));
+    }
+
+    private LinearLayout pager;
+    private GridLayout drawerList;
+    private EditText homeSearch;
+    private EditText drawerSearch;
+    private boolean keyboardWasOpen;
+    private boolean imeWasOpen;
+    private boolean transferringSearch;
+    private boolean keyboardWatcherSet;
+    private List<AppEntry> allApps = new ArrayList<AppEntry>();
+    private long lastBackPressTime = 0L;
+    private boolean drawerOpen = false;
+    private boolean suppressSearchWatcher = false;
+
+    private int screenWidth;
+    private float touchStartX;
+    private float touchStartY;
+    private float startTranslationX;
+    private boolean dragging = false;
+    private ValueAnimator snapAnimator;
+
+    private static class AppEntry {
+        String packageName;
+        String label;
+        Drawable icon;
+        Intent launchIntent;
+
+        AppEntry(String packageName, String label, Drawable icon,
+                 Intent launchIntent) {
+            this.packageName = packageName;
+            this.label = label;
+            this.icon = icon;
+            this.launchIntent = launchIntent;
+        }
+    }
+
+    private static class HomeEntry {
+        String label;
+        AppEntry app;
+
+        HomeEntry(String label, AppEntry app) {
+            this.label = label;
+            this.app = app;
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        screenWidth = getResources().getDisplayMetrics().widthPixels;
+        allApps = getAllLauncherApps();
+
+        pager = new LinearLayout(this);
+        pager.setOrientation(LinearLayout.HORIZONTAL);
+
+        pager.addView(createHomePage(), new LinearLayout.LayoutParams(
+                screenWidth, ViewGroup.LayoutParams.MATCH_PARENT));
+        pager.addView(createDrawerPage(), new LinearLayout.LayoutParams(
+                screenWidth, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        FrameLayout root = new FrameLayout(this);
+        root.addView(pager, new FrameLayout.LayoutParams(
+                screenWidth * 2, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        liftSearch(homeSearch, root);
+        liftSearch(drawerSearch, root);
+        updateSearchVisibility();
+
+        refreshDrawer("");
+        setContentView(root);
+        handleAssistIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+
+        if (intent.getBooleanExtra("open_search", false)
+                || Intent.ACTION_ASSIST.equals(intent.getAction())) {
+            handleAssistIntent(intent);
+            return;
+        }
+
+        if (drawerOpen) {
+            goToPage(false, true);
+        }
+    }
+
+    private void handleAssistIntent(Intent intent) {
+        if (intent == null
+                || (!intent.getBooleanExtra("open_search", false)
+                && !Intent.ACTION_ASSIST.equals(intent.getAction()))) {
+            return;
+        }
+        intent.removeExtra("open_search");
+        openDrawerWithQuery("", true);
+    }
+
+    // ---------- Sentuhan: halaman ngikutin jari ----------
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        switch (event.getAction()) {
+            case MotionEvent.ACTION_DOWN:
+                touchStartX = event.getX();
+                touchStartY = event.getY();
+                startTranslationX = pager.getTranslationX();
+                dragging = false;
+                if (snapAnimator != null) {
+                    snapAnimator.cancel();
+                }
+                break;
+
+            case MotionEvent.ACTION_MOVE:
+                float deltaX = event.getX() - touchStartX;
+                float deltaY = event.getY() - touchStartY;
+
+                if (!dragging
+                        && Math.abs(deltaX) > dp(12)
+                        && Math.abs(deltaX) > Math.abs(deltaY)) {
+                    dragging = true;
+                    // Batalkan klik/scroll yang sedang jalan di anak view
+                    MotionEvent cancel = MotionEvent.obtain(event);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                }
+
+                if (dragging) {
+                    float target = startTranslationX + deltaX;
+                    if (target > 0) {
+                        target = 0;
+                    }
+                    if (target < -screenWidth) {
+                        target = -screenWidth;
+                    }
+                    pager.setTranslationX(target);
+                    return true;
+                }
+                break;
+
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (dragging) {
+                    dragging = false;
+                    float totalDeltaX = event.getX() - touchStartX;
+
+                    boolean goDrawer;
+                    if (totalDeltaX < -dp(60)) {
+                        goDrawer = true;
+                    } else if (totalDeltaX > dp(60)) {
+                        goDrawer = false;
+                    } else {
+                        goDrawer = pager.getTranslationX() < -screenWidth / 2f;
+                    }
+
+                    goToPage(goDrawer, true);
+                    return true;
+                }
+                break;
+        }
+
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        allApps = getAllLauncherApps();
+        refreshDrawer(drawerSearch == null
+                ? "" : drawerSearch.getText().toString());
+    }
+
+    private void liftSearch(final EditText search, final FrameLayout root) {
+        root.setFocusable(true);
+        root.setFocusableInTouchMode(true);
+        if (search == null) {
+            return;
+        }
+        ViewGroup parent = (ViewGroup) search.getParent();
+        if (parent != null) {
+            int index = parent.indexOfChild(search);
+            parent.removeView(search);
+            View spacer = new View(this);
+            spacer.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(80)));
+            parent.addView(spacer, index);
+        }
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.leftMargin = dp(18);
+        params.rightMargin = dp(18);
+        params.topMargin = dp(44);
+        root.addView(search, params);
+        if (!keyboardWatcherSet) {
+            keyboardWatcherSet = true;
+            root.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+                @Override
+                public void onGlobalLayout() {
+                android.graphics.Rect r = new android.graphics.Rect();
+                root.getWindowVisibleDisplayFrame(r);
+                int screenH = root.getResources().getDisplayMetrics().heightPixels;
+                boolean open = screenH - r.bottom > screenH * 0.15;
+                if (keyboardWasOpen && !open) {
+                    if (homeSearch != null) homeSearch.setCursorVisible(false);
+                    if (drawerSearch != null) drawerSearch.setCursorVisible(false);
+                    EditText focused = null;
+                    if (homeSearch != null && homeSearch.hasFocus()) {
+                        focused = homeSearch;
+                    } else if (drawerSearch != null && drawerSearch.hasFocus()) {
+                        focused = drawerSearch;
+                    }
+                    if (focused != null) {
+                        android.view.View parent = (android.view.View) focused.getParent();
+                        focused.clearFocus();
+                        if (parent != null) {
+                            parent.requestFocus();
+                        }
+                    }
+                }
+                keyboardWasOpen = open;
+                }
+            });
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                getWindow().getDecorView().setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
+                    @Override
+                    public android.view.WindowInsets onApplyWindowInsets(
+                            android.view.View v, android.view.WindowInsets insets) {
+                        boolean open = insets.isVisible(
+                                android.view.WindowInsets.Type.ime());
+                        if (imeWasOpen && !open) {
+                            if (homeSearch != null) {
+                                homeSearch.setCursorVisible(false);
+                                homeSearch.clearFocus();
+                            }
+                            if (drawerSearch != null) {
+                                drawerSearch.setCursorVisible(false);
+                                drawerSearch.clearFocus();
+                            }
+                            root.requestFocus();
+                        }
+                        imeWasOpen = open;
+                        return insets;
+                    }
+                });
+            }
+        }
+    }
+
+    private void updateSearchVisibility() {
+        if (homeSearch != null) {
+            homeSearch.setVisibility(drawerOpen ? View.GONE : View.VISIBLE);
+        }
+        if (drawerSearch != null) {
+            drawerSearch.setVisibility(drawerOpen ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (drawerOpen) {
+            goToPage(false, true);
+        }
+        // Di beranda: diam saja, launcher tidak boleh keluar
+    }
+
+    private void goToPage(final boolean drawer, boolean animate) {
+        if (homeSearch != null) homeSearch.setCursorVisible(false);
+        if (drawerSearch != null) drawerSearch.setCursorVisible(false);
+        if (!transferringSearch) hideKeyboard();
+        drawerOpen = drawer;
+        updateSearchVisibility();
+        float targetX = drawer ? -screenWidth : 0f;
+
+        if (!animate) {
+            pager.setTranslationX(targetX);
+            if (!drawer) {
+                clearSearches();
+                hideKeyboard();
+            }
+            return;
+        }
+
+        if (snapAnimator != null) {
+            snapAnimator.cancel();
+        }
+
+        snapAnimator = ValueAnimator.ofFloat(pager.getTranslationX(), targetX);
+        snapAnimator.setDuration(260);
+        snapAnimator.setInterpolator(new DecelerateInterpolator());
+        snapAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator animation) {
+                pager.setTranslationX((Float) animation.getAnimatedValue());
+            }
+        });
+        snapAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                // Bersih-bersih setelah animasi selesai, bukan sebelumnya
+                if (!drawer) {
+                    clearSearches();
+                    hideKeyboard();
+                    if (homeSearch != null) {
+                        homeSearch.setCursorVisible(false);
+                        homeSearch.clearFocus();
+                    }
+                    if (drawerSearch != null) {
+                        drawerSearch.setCursorVisible(false);
+                        drawerSearch.clearFocus();
+                    }
+                }
+            }
+        });
+        snapAnimator.start();
+    }
+
+    private void clearSearches() {
+        String homeText = homeSearch == null ? "" : homeSearch.getText().toString();
+        String drawerText = drawerSearch == null ? "" : drawerSearch.getText().toString();
+
+        if (homeText.length() == 0 && drawerText.length() == 0) {
+            return;
+        }
+
+        suppressSearchWatcher = true;
+        if (homeSearch != null) {
+            homeSearch.setText("");
+        }
+        if (drawerSearch != null) {
+            drawerSearch.setText("");
+        }
+        suppressSearchWatcher = false;
+
+        if (drawerText.length() > 0) {
+            refreshDrawer("");
+        }
+    }
+
+    // ---------- Halaman Beranda ----------
+
+    private View createHomePage() {
+        LinearLayout page = createPage();
+
+        homeSearch = createSearchInput();
+        page.addView(homeSearch, createSearchParams());
+
+        homeSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+                if (!suppressSearchWatcher && text.length() > 0) {
+                    openDrawerWithQuery(text.toString(), false);
+                }
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+            }
+        });
+
+        View spacer = new View(this);
+        page.addView(spacer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        TextView hint = createText(getString(R.string.swipe_left_hint), 12, false);
+        hint.setGravity(Gravity.CENTER);
+        hint.setAlpha(0.7f);
+        page.addView(hint, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        GridLayout dock = createGrid();
+        dock.setPadding(dp(8), dp(8), dp(8), dp(8));
+        page.addView(dock, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        List<HomeEntry> homeEntries = getHomeEntries();
+
+        if (homeEntries.size() == 0) {
+            dock.addView(createEmptyText(getString(R.string.dock_empty)));
+        } else {
+            for (int i = 0; i < homeEntries.size(); i++) {
+                HomeEntry entry = homeEntries.get(i);
+                dock.addView(createAppGridItem(entry.label, entry.app));
+            }
+        }
+
+        return page;
+    }
+
+    // ---------- Halaman drawer ----------
+
+    private View createDrawerPage() {
+        LinearLayout page = createPage();
+        page.setBackgroundColor(Color.argb(70, 0, 0, 0));
+
+        drawerSearch = createSearchInput();
+        page.addView(drawerSearch, createSearchParams());
+
+        drawerSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+                if (!suppressSearchWatcher) {
+                    refreshDrawer(text.toString());
+                }
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+            }
+        });
+
+        ScrollView scrollView = new ScrollView(this);
+        page.addView(scrollView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        drawerList = createGrid();
+        scrollView.addView(drawerList, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        return page;
+    }
+
+    private void openDrawerWithQuery(String query, final boolean resetKeyboard) {
+        suppressSearchWatcher = true;
+        drawerSearch.setText(query);
+        drawerSearch.setSelection(query.length());
+        suppressSearchWatcher = false;
+
+        refreshDrawer(query);
+        transferringSearch = true;
+        goToPage(true, true);
+        transferringSearch = false;
+
+        drawerSearch.setCursorVisible(true);
+        drawerSearch.requestFocus();
+        drawerSearch.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                drawerSearch.requestFocus();
+                InputMethodManager imm = (InputMethodManager)
+                        getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    if (!resetKeyboard) {
+                        imm.showSoftInput(drawerSearch,
+                                InputMethodManager.SHOW_FORCED);
+                        return;
+                    }
+                    imm.hideSoftInputFromWindow(
+                            drawerSearch.getWindowToken(), 0);
+                    drawerSearch.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            drawerSearch.requestFocus();
+                            InputMethodManager imm2 = (InputMethodManager)
+                                    getSystemService(Context.INPUT_METHOD_SERVICE);
+                            if (imm2 != null) {
+                                imm2.showSoftInput(drawerSearch,
+                                        InputMethodManager.SHOW_FORCED);
+                            }
+                        }
+                    }, 120);
+                }
+            }
+        }, 650);
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager imm = (InputMethodManager)
+                getSystemService(Context.INPUT_METHOD_SERVICE);
+        View focused = getCurrentFocus();
+        if (focused == null) {
+            focused = drawerSearch;
+        }
+        if (imm != null && focused != null) {
+            imm.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            focused.clearFocus();
+        }
+    }
+
+    private EditText createSearchInput() {
+        EditText searchInput = new EditText(this) {
+            @Override
+            public boolean onKeyPreIme(int keyCode, android.view.KeyEvent event) {
+                if (keyCode == android.view.KeyEvent.KEYCODE_BACK
+                        && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            setCursorVisible(false);
+                        }
+                    }, 80);
+                    android.view.View parent = (android.view.View) getParent();
+                    clearFocus();
+                    if (parent != null) {
+                        parent.requestFocus();
+                    }
+                }
+                return super.onKeyPreIme(keyCode, event);
+            }
+            @Override
+            public boolean onTouchEvent(android.view.MotionEvent event) {
+                if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                    setCursorVisible(true);
+                }
+                return super.onTouchEvent(event);
+            }
+        };
+        searchInput.setSingleLine(true);
+        searchInput.setGravity(Gravity.CENTER);
+        searchInput.setHint(getString(R.string.search_hint));
+        searchInput.setCursorVisible(false);
+        android.app.UiModeManager um = (android.app.UiModeManager)
+                getSystemService(android.content.Context.UI_MODE_SERVICE);
+        boolean dark = um != null
+                && um.getNightMode() == android.app.UiModeManager.MODE_NIGHT_YES;
+
+        int textColor;
+        int hintColor;
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            textColor = getColor(dark
+                    ? android.R.color.system_accent1_200
+                    : android.R.color.system_accent1_700);
+            hintColor = getColor(dark
+                    ? android.R.color.system_neutral1_400
+                    : android.R.color.system_neutral1_500);
+        } else {
+            textColor = dark ? Color.WHITE : Color.BLACK;
+            hintColor = dark ? 0xFFAAAAAA : 0xFF666666;
+        }
+
+        searchInput.setTextColor(textColor);
+        searchInput.setHintTextColor(hintColor);
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        searchInput.setPadding(dp(14), dp(10), dp(14), dp(10));
+        applyDrawableBackground(searchInput, "bg_input");
+        return searchInput;
+    }
+
+    private LinearLayout.LayoutParams createSearchParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(24);
+        params.bottomMargin = dp(12);
+        return params;
+    }
+
+    private void refreshDrawer(String query) {
+        if (drawerList == null) {
+            return;
+        }
+
+        drawerList.removeAllViews();
+
+        String normalizedQuery = query == null ? "" : query.trim().toLowerCase();
+        int visibleCount = 0;
+
+        for (int i = 0; i < allApps.size(); i++) {
+            AppEntry app = allApps.get(i);
+
+            if (normalizedQuery.length() > 0
+                    && !app.label.toLowerCase().contains(normalizedQuery)) {
+                continue;
+            }
+
+            drawerList.addView(createAppGridItem(app.label, app));
+            visibleCount++;
+        }
+
+        if (visibleCount == 0) {
+            drawerList.addView(createEmptyText(getString(R.string.no_apps_found)));
+
+            if (normalizedQuery.length() > 0) {
+                Intent marketIntent = new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse("market://search?q="
+                                + android.net.Uri.encode(query.trim()) + "&c=apps"));
+                if (marketIntent.resolveActivity(getPackageManager()) != null) {
+                    drawerList.addView(createStoreButton(
+                            getString(R.string.search_store), null, query.trim()));
+                }
+                drawerList.addView(createStoreButton(
+                        getString(R.string.search_web), "web", query.trim()));
+            }
+    }
+}
+
+    // ---------- Komponen bersama ----------
+
+    private GridLayout createGrid() {
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(4);
+        return grid;
+    }
+
+    private TextView createEmptyText(String text) {
+        TextView empty = createText(text, 16, false);
+        GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+        params.width = 0;
+        params.columnSpec = GridLayout.spec(0, 4, 1f);
+        empty.setGravity(Gravity.CENTER);
+        empty.setLayoutParams(params);
+        return empty;
+    }
+
+    private View createStoreButton(String label, final String storePackage,
+                                   final String query) {
+        TextView button = createText(label, 16, true);
+        GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+        params.width = 0;
+        params.columnSpec = GridLayout.spec(0, 4, 1f);
+        params.setMargins(dp(16), dp(6), dp(16), dp(6));
+        button.setLayoutParams(params);
+        button.setBackgroundResource(R.drawable.btn_pill_dynamic);
+        button.setShadowLayer(0, 0, 0, 0);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideKeyboard();
+                String encoded = android.net.Uri.encode(query);
+                if ("web".equals(storePackage)) {
+                    Intent search = new Intent(Intent.ACTION_WEB_SEARCH);
+                    search.putExtra(android.app.SearchManager.QUERY, query);
+                    try {
+                        startActivity(search);
+                    } catch (Exception e) {
+                                try {
+                                    startActivity(new Intent(Intent.ACTION_VIEW,
+                                            android.net.Uri.parse("https://duckduckgo.com/?q=" + encoded)));
+                                } catch (Exception e2) {
+                                    android.widget.Toast.makeText(v.getContext(),
+                                            getString(R.string.no_browser),
+                                            android.widget.Toast.LENGTH_SHORT).show();
+                                }
+                            }
+                    return;
+                }
+                String uri = "market://search?q=" + encoded + "&c=apps";
+                Intent intent = new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse(uri));
+                try {
+                    startActivity(intent);
+                } catch (Exception e) {
+                    String web = "https://play.google.com/store/search?q=" + encoded + "&c=apps";
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                            android.net.Uri.parse(web)));
+                }
+            }
+        });
+        return button;
+    }
+    private View createAppGridItem(String displayLabel, final AppEntry app) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER_HORIZONTAL);
+        item.setPadding(dp(6), dp(12), dp(6), dp(12));
+        item.setClickable(true);
+        item.setFocusable(true);
+
+        ImageView iconView = new ImageView(this);
+        iconView.setImageDrawable(app.icon);
+        iconView.setContentDescription(displayLabel);
+        item.addView(iconView, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+        TextView label = createText(displayLabel, 12, false);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(2);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelParams.topMargin = dp(6);
+        item.addView(label, labelParams);
+
+        item.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                launchApp(app);
+            }
+        });
+
+        GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+        params.width = 0;
+        params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        params.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+        item.setLayoutParams(params);
+
+        return item;
+    }
+
+    private List<HomeEntry> getHomeEntries() {
+        List<HomeEntry> entries = new ArrayList<HomeEntry>();
+
+        addHomeEntry(entries,
+                new Intent(Intent.ACTION_DIAL, Uri.parse("tel:")));
+
+        addHomeEntry(entries,
+                new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")));
+
+        addHomeEntry(entries,
+                new Intent(Intent.ACTION_VIEW,
+                        ContactsContract.Contacts.CONTENT_URI));
+
+        Intent browserIntent = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://example.com"));
+        browserIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+        addHomeEntry(entries, browserIntent);
+
+        return entries;
+    }
+
+    private void addHomeEntry(List<HomeEntry> entries, Intent intent) {
+        AppEntry app = findFirstLaunchableHandler(intent);
+        if (app != null) {
+            entries.add(new HomeEntry(app.label, app));
+        }
+    }
+
+    private AppEntry findFirstLaunchableHandler(Intent intent) {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> matches =
+                pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY);
+
+        for (int i = 0; i < matches.size(); i++) {
+            ResolveInfo match = matches.get(i);
+            String packageName = match.activityInfo.packageName;
+
+            if (packageName.equals(getPackageName())) {
+                continue;
+            }
+
+            Intent launchIntent = pm.getLaunchIntentForPackage(packageName);
+            if (launchIntent == null) {
+                continue;
+            }
+
+            try {
+                ApplicationInfo applicationInfo =
+                        pm.getApplicationInfo(packageName, 0);
+                String label = pm.getApplicationLabel(applicationInfo).toString();
+                Drawable icon = pm.getApplicationIcon(applicationInfo);
+                return new AppEntry(packageName, label, icon, launchIntent);
+            } catch (PackageManager.NameNotFoundException exception) {
+            }
+        }
+        return null;
+    }
+
+    private List<AppEntry> getAllLauncherApps() {
+        List<AppEntry> apps = new ArrayList<AppEntry>();
+        Set<String> seenPackages = new HashSet<String>();
+        PackageManager pm = getPackageManager();
+
+        Intent launcherIntent = new Intent(Intent.ACTION_MAIN);
+        launcherIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+
+        List<ResolveInfo> matches = pm.queryIntentActivities(launcherIntent, 0);
+
+        for (int i = 0; i < matches.size(); i++) {
+            ResolveInfo match = matches.get(i);
+            String packageName = match.activityInfo.packageName;
+
+            if (packageName.equals(getPackageName())
+                    || seenPackages.contains(packageName)) {
+                continue;
+            }
+
+            Intent launchIntent = pm.getLaunchIntentForPackage(packageName);
+            if (launchIntent == null) {
+                continue;
+            }
+
+            try {
+                ApplicationInfo applicationInfo =
+                        pm.getApplicationInfo(packageName, 0);
+                String label = pm.getApplicationLabel(applicationInfo).toString();
+                Drawable icon = pm.getApplicationIcon(applicationInfo);
+
+                apps.add(new AppEntry(packageName, label, icon, launchIntent));
+                seenPackages.add(packageName);
+            } catch (PackageManager.NameNotFoundException exception) {
+            }
+        }
+
+        Collections.sort(apps, new Comparator<AppEntry>() {
+            @Override
+            public int compare(AppEntry first, AppEntry second) {
+                return first.label.compareToIgnoreCase(second.label);
+            }
+        });
+
+        return apps;
+    }
+
+    private void launchApp(AppEntry app) {
+        hideKeyboard();
+        try {
+            startActivity(app.launchIntent);
+        } catch (Exception exception) {
+            Toast.makeText(this, getString(R.string.app_cannot_open),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private LinearLayout createPage() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(18), dp(20), dp(18), dp(12));
+        page.setBackgroundColor(Color.TRANSPARENT);
+        return page;
+    }
+
+    private TextView createText(String text, float sizeSp, boolean bold) {
+        TextView textView = new TextView(this);
+        textView.setText(text);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        textView.setTextColor(Color.WHITE);
+        textView.setShadowLayer(dp(2), 0, dp(1), Color.argb(160, 0, 0, 0));
+
+        if (bold) {
+            textView.setTypeface(android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.BOLD);
+        }
+        return textView;
+    }
+
+    private void applyDrawableBackground(View view, String drawableName) {
+        int drawableId = getResources().getIdentifier(
+                drawableName, "drawable", getPackageName());
+
+        if (drawableId != 0) {
+            try {
+                view.setBackgroundDrawable(getResources().getDrawable(drawableId));
+                return;
+            } catch (Exception exception) {
+            }
+        }
+
+        view.setBackgroundColor(Color.argb(90, 0, 0, 0));
+    }
+
+    private int dp(int value) {
+        float density = getResources().getDisplayMetrics().density;
+        return (int) (value * density + 0.5f);
+    }
+
+    // ---------- Autostart ----------
+
+    public static class BootReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+        }
+    }
+
+    // ---------- Asisten ----------
+
+    public static class AssistantService
+            extends android.service.voice.VoiceInteractionService {
+        @Override
+        public void onCreate() {
+            super.onCreate();
+        }
+        @Override
+        public void onReady() {
+            super.onReady();
+        }
+    }
+
+    public static class AssistantSessionService
+            extends android.service.voice.VoiceInteractionSessionService {
+        @Override
+        public android.service.voice.VoiceInteractionSession
+                onNewSession(android.os.Bundle args) {
+            return new AssistantSession(this);
+        }
+    }
+
+    public static class AssistantSession
+            extends android.service.voice.VoiceInteractionSession {
+        AssistantSession(Context context) {
+            super(context);
+        }
+        @Override
+        public void onCreate() {
+            super.onCreate();
+            if (android.os.Build.VERSION.SDK_INT >= 26) setUiEnabled(false);
+        }
+        @Override
+        public void onShow(android.os.Bundle args, int showFlags) {
+            super.onShow(args, showFlags);
+            Intent intent = new Intent(getContext(), MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.putExtra("open_search", true);
+            getContext().startActivity(intent);
+            new android.os.Handler().postDelayed(new Runnable() {
+                    @Override
+                    public void run() { finish(); }
+                }, 500);
+        }
+        @Override
+        public void onHandleAssist(
+		android.os.Bundle data,
+                android.app.assist.AssistStructure structure,
+                android.app.assist.AssistContent content) {
+            Intent intent = new Intent(getContext(), MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.putExtra("open_search", true);
+            getContext().startActivity(intent);
+            new android.os.Handler().postDelayed(new Runnable() {
+                    @Override
+                    public void run() { finish(); }
+                }, 500);
+        }
+    }
+
+    public static class AssistantRecognitionService
+            extends android.speech.RecognitionService {
+        @Override
+        protected void onStartListening(Intent recognizerIntent,
+                Callback listener) {
+        }
+
+        @Override
+        protected void onCancel(Callback listener) {
+        }
+
+        @Override
+        protected void onStopListening(Callback listener) {
+        }
+    }
+}
