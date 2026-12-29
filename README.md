@@ -8,13 +8,21 @@ src/io/github/ricoyp96/ricolauncher/MainActivity.java
 
 ## Features
 
-- Clean home screen with a clock and a search box
-- App drawer with live search, opened by swiping up
+- Clean home screen with a search box
+- App drawer with live search, opened by swiping left
 - Typing in the home search box jumps straight into the drawer,
   carrying your text with it
 - Long-press Home opens the drawer with the keyboard already up,
   from any app, when Rico Launcher is set as the assist app
-- One permission only: RECEIVE_BOOT_COMPLETED
+
+## Limitations
+
+Early development, so plenty is still missing:
+
+- No widgets yet, including a clock widget
+- No icon packs or theming
+- No notification badges
+- Long-pressing an app icon in the drawer shows no menu yet, so no App info, Uninstall, and the like from there
 
 ## Build
 
