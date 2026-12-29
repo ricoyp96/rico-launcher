@@ -19,6 +19,7 @@ in Termux. No Android Studio, no computer, no Gradle.
 - Long-press Home opens the drawer with the keyboard already up,
   from any app, when Rico Launcher is set as the assist app
 - When a searched app is not found on the device, search for it in the app store or on the web instead
+- Dynamic color (Android 12+)
 
 ## Limitations
 
@@ -28,6 +29,7 @@ Early development, so plenty is still missing:
 - No icon packs or theming
 - No notification badges
 - Long-pressing an app icon in the drawer shows no menu yet, so no App info, Uninstall, and the like from there
+- set wallpaper or uninstall app manually to system setting
 
 ## Build
 
