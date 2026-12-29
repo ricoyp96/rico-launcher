@@ -14,6 +14,7 @@ src/io/github/ricoyp96/ricolauncher/MainActivity.java
   carrying your text with it
 - Long-press Home opens the drawer with the keyboard already up,
   from any app, when Rico Launcher is set as the assist app
+- When a searched app is not found on the device, search for it in the app store or on the web instead
 
 ## Limitations
 
