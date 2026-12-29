@@ -18,17 +18,40 @@ src/io/github/ricoyp96/ricolauncher/MainActivity.java
 
 ## Build
 
-You need Termux. First time only, install the toolchain:
+Prerequisites: an Android device with [Termux](https://termux.dev) installed.
 
+    # Install Java, Git, and the build tools
+    pkg install openjdk-21 git curl unzip zip aapt2 apksigner dx
+
+    # Clone the repo
+    git clone https://github.com/ricoyp96/rico-launcher
+    cd rico-launcher
+
+    # Download android.jar and generate a debug keystore
     bash setup.sh
 
-Then build:
+    # Grant storage access (needed once for copying the APK out)
+    termux-setup-storage
 
+    # Build the APK
     bash build.sh
 
-The signed APK lands in build/apk/app.apk. Signing uses a debug
-keystore at ~/.debug.keystore, created outside this repo, so no
-keys are ever committed.
+    # Copy it to Downloads so you can install it
+    cp build/apk/app.apk ~/storage/downloads/rico-launcher.apk
+
+Then open `rico-launcher.apk` from your Downloads folder and install it.
+
+Signing uses a debug keystore at `~/.debug.keystore`, created outside this repo, so no keys are ever committed.
+
+| Package | Purpose |
+| --- | --- |
+| `openjdk-21` | Java compiler (`javac`) and `keytool` |
+| `git` | Clone the repo |
+| `curl`, `unzip` | Download and extract `android.jar` in `setup.sh` |
+| `aapt2` | Android resource compiler and linker |
+| `dx` | Java bytecode to DEX converter |
+| `zip` | APK packaging |
+| `apksigner` | APK signing tool |
 
 ## Set as default
 
@@ -38,7 +61,6 @@ Optionally also set it as the default assist app
 long-press Home shortcut. It will also appear under voice input;
 that registration is required for Android to accept it as an
 assist app, and it does not record anything.
-
 Package: io.github.ricoyp96.ricolauncher
 
 ## Credits

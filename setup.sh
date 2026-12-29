@@ -1,6 +1,6 @@
 #!/bin/bash
 # Setup script for building Android apps in Termux
-# Installs all required packages and downloads the Android SDK platform jar
+# Downloads the Android SDK platform jar and generates a debug keystore
 set -e
 
 echo "=== Downloading Android SDK platform (android.jar) ==="
