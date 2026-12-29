@@ -40,3 +40,10 @@ that registration is required for Android to accept it as an
 assist app, and it does not record anything.
 
 Package: io.github.ricoyp96.ricolauncher
+
+## Credits
+
+Started from [termux-android-hello](https://github.com/azmaveth/termux-android-hello)
+by [azmaveth](https://github.com/azmaveth), a minimal template for building
+Android apps in Termux. The build setup comes from there; the launcher
+itself is written from scratch on top of it.
