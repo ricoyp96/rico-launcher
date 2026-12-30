@@ -764,7 +764,13 @@ public class MainActivity extends Activity {
                 launchApp(app);
             }
         });
-
+        item.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                showAppMenu(app);
+                return true;
+            }
+        });
         GridLayout.LayoutParams params = new GridLayout.LayoutParams();
         params.width = 0;
         params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -772,6 +778,75 @@ public class MainActivity extends Activity {
         item.setLayoutParams(params);
 
         return item;
+    }
+    private void showAppMenu(final AppEntry app) {
+        final java.util.List<android.content.pm.ShortcutInfo> shortcuts =
+                new java.util.ArrayList<android.content.pm.ShortcutInfo>();
+        final java.util.List<String> labels =
+                new java.util.ArrayList<String>();
+
+        if (android.os.Build.VERSION.SDK_INT >= 25) {
+            try {
+                android.content.pm.LauncherApps launcherApps =
+                        (android.content.pm.LauncherApps)
+                        getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                android.content.pm.LauncherApps.ShortcutQuery query =
+                        new android.content.pm.LauncherApps.ShortcutQuery();
+                query.setPackage(app.packageName);
+                query.setQueryFlags(
+                        android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC
+                        | android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST);
+                java.util.List<android.content.pm.ShortcutInfo> found =
+                        launcherApps.getShortcuts(query,
+                                android.os.Process.myUserHandle());
+                if (found != null) {
+                    for (int i = 0; i < found.size(); i++) {
+                        android.content.pm.ShortcutInfo s = found.get(i);
+                        if (s.isEnabled() && s.getShortLabel() != null) {
+                            shortcuts.add(s);
+                            labels.add(s.getShortLabel().toString());
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                shortcuts.clear();
+                labels.clear();
+            }
+        }
+
+        final int shortcutCount = labels.size();
+        labels.add("App info");
+        labels.add("Uninstall");
+
+        new android.app.AlertDialog.Builder(this, R.style.DialogTheme)
+                .setTitle(app.label)
+                .setItems(labels.toArray(new CharSequence[labels.size()]),
+                        new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog,
+                                        int which) {
+                        if (which < shortcutCount) {
+                            android.content.pm.LauncherApps launcherApps =
+                                    (android.content.pm.LauncherApps)
+                                    getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                            launcherApps.startShortcut(
+                                    shortcuts.get(which), null, null);
+                        } else if (which == shortcutCount) {
+                            Intent intent = new Intent(
+                                    android.provider.Settings
+                                            .ACTION_APPLICATION_DETAILS_SETTINGS);
+                            intent.setData(Uri.parse(
+                                    "package:" + app.packageName));
+                            startActivity(intent);
+                        } else {
+                            Intent intent = new Intent(Intent.ACTION_DELETE);
+                            intent.setData(Uri.parse(
+                                    "package:" + app.packageName));
+                            startActivity(intent);
+                        }
+                    }
+                })
+                .show();
     }
 
     private List<HomeEntry> getHomeEntries() {
