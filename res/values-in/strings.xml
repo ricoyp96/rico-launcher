@@ -8,4 +8,6 @@
     <string name="search_web">Cari di web</string>
     <string name="no_browser">Tidak ada browser</string>
     <string name="app_cannot_open">Aplikasi tidak dapat dibuka.</string>
+    <string name="app_info">Info aplikasi</string>
+    <string name="uninstall">Copot pemasangan</string>
 </resources>

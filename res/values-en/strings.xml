@@ -8,4 +8,6 @@
     <string name="search_web">Search the web</string>
     <string name="no_browser">No browser found</string>
     <string name="app_cannot_open">Could not open app.</string>
+    <string name="app_info">App info</string>
+    <string name="uninstall">Uninstall</string>
 </resources>

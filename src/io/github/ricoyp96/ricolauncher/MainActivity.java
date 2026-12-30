@@ -815,8 +815,8 @@ public class MainActivity extends Activity {
         }
 
         final int shortcutCount = labels.size();
-        labels.add("App info");
-        labels.add("Uninstall");
+        labels.add(getString(R.string.app_info));
+        labels.add(getString(R.string.uninstall));
 
         new android.app.AlertDialog.Builder(this, R.style.DialogTheme)
                 .setTitle(app.label)
