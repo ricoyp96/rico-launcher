@@ -1,7 +1,13 @@
 # Rico Launcher
 
-A minimal Android home screen built entirely on the phone itself,
-in Termux. No Android Studio, no computer, no Gradle.
+Rico Launcher is a minimal Android home screen that stays out of
+your way. No ads, no feeds, no analytics, no accounts, and no cloud
+sync.
+
+It is written in pure Java and built entirely from the command
+line, without Gradle or Android Studio, using only the Android SDK
+and other command-line tools. The whole project is developed and built directly
+on an Android phone using Termux.
 
 ## Screenshots
 <p align="center">
@@ -19,17 +25,17 @@ in Termux. No Android Studio, no computer, no Gradle.
 - Long-press Home opens the drawer with the keyboard already up,
   from any app, when Rico Launcher is set as the assist app
 - When a searched app is not found on the device, search for it in the app store or on the web instead
-- Dynamic color (Android 12+)
 - Long-press an app icon in the drawer for its shortcuts, App info, and Uninstall
+- Long-press empty space on the home screen for Wallpaper and Launcher info
+- Rounded dialogs that follow light and dark mode
+- Dynamic color (Android 12+), with a fixed palette on older versions
+- Localized in English and Indonesian
 
-## Limitations
+## Design
 
-Early development, so plenty is still missing:
-
-- No widgets yet, including a clock widget
-- No icon packs or theming
-- No notification badges
-- No wallpaper picker yet, set it from system settings
+Rico Launcher is intentionally simple. There are no home screen
+icons to arrange, no drag and drop, and no customizable gestures.
+Apps live in the drawer and are reached by search or by swiping left.
 
 ## Build
 
