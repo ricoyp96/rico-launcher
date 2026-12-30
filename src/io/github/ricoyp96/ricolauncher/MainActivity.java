@@ -436,7 +436,13 @@ public class MainActivity extends Activity {
         View spacer = new View(this);
         page.addView(spacer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
+        spacer.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                showHomeMenu();
+                return true;
+            }
+        });
         TextView hint = createText(getString(R.string.swipe_left_hint), 12, false);
         hint.setGravity(Gravity.CENTER);
         hint.setAlpha(0.7f);
@@ -779,6 +785,28 @@ public class MainActivity extends Activity {
 
         return item;
     }
+    private void showHomeMenu() {
+        new android.app.AlertDialog.Builder(this, R.style.DialogTheme)
+                .setItems(new CharSequence[]{getString(R.string.wallpaper)},
+                        new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog,
+                                        int which) {
+                        chooseWallpaper();
+                    }
+                })
+                .show();
+    }
+
+    private void chooseWallpaper() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_SET_WALLPAPER);
+            startActivity(Intent.createChooser(intent,
+                    getString(R.string.wallpaper)));
+        } catch (android.content.ActivityNotFoundException e) {
+        }
+    }
+
     private void showAppMenu(final AppEntry app) {
         final java.util.List<android.content.pm.ShortcutInfo> shortcuts =
                 new java.util.ArrayList<android.content.pm.ShortcutInfo>();
