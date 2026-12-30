@@ -787,12 +787,23 @@ public class MainActivity extends Activity {
     }
     private void showHomeMenu() {
         new android.app.AlertDialog.Builder(this, R.style.DialogTheme)
-                .setItems(new CharSequence[]{getString(R.string.wallpaper)},
+                .setItems(new CharSequence[]{
+                        getString(R.string.wallpaper),
+                        getString(R.string.launcher_info)},
                         new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface dialog,
                                         int which) {
-                        chooseWallpaper();
+                        if (which == 0) {
+                            chooseWallpaper();
+                        } else {
+                            Intent intent = new Intent(
+                                    android.provider.Settings
+                                            .ACTION_APPLICATION_DETAILS_SETTINGS);
+                            intent.setData(Uri.parse(
+                                    "package:" + getPackageName()));
+                            startActivity(intent);
+                        }
                     }
                 })
                 .show();

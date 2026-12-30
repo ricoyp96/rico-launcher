@@ -10,7 +10,8 @@
         <item name="android:colorPrimaryDark">@android:color/system_accent1_800</item>
         <item name="android:colorAccent">@android:color/system_accent1_500</item>
     </style>
-    <style name="DialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+    <style name="DialogTheme" parent="@android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:colorAccent">@color/accent_dynamic</item>
+        <item name="android:windowBackground">@drawable/dialog_background</item>
     </style>
 </resources>

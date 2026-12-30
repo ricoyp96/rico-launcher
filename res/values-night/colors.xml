@@ -8,4 +8,5 @@
     <color name="text_primary">#E3E2E6</color>
     <color name="text_secondary">#9EA3AE</color>
     <color name="accent_dynamic">#80CBC4</color>
+    <color name="dialog_surface">#2B2B2B</color>
 </resources>
