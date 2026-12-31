@@ -38,7 +38,7 @@ javac \
     -classpath "$ANDROID_JAR" \
     -d "$OBJ" \
     "$GEN/io/github/ricoyp96/ricolauncher/R.java" \
-    "$PROJECT/src/io/github/ricoyp96/ricolauncher/MainActivity.java"
+    "$PROJECT/src/io/github/ricoyp96/ricolauncher/"*.java
 
 echo "=== Step 4: DEX ==="
 dx --dex --output="$BUILD/classes.dex" "$OBJ"

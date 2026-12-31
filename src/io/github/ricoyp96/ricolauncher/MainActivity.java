@@ -23,6 +23,8 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.provider.Settings;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -443,6 +445,25 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+
+final GestureDetector tapDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+    @Override
+    public boolean onDoubleTap(MotionEvent e) {
+        if (!LockAccessibilityService.kunciLayarSekarang()) {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        }
+        return true;
+    }
+});
+
+spacer.setOnTouchListener(new View.OnTouchListener() {
+    @Override
+    public boolean onTouch(View v, MotionEvent event) {
+        tapDetector.onTouchEvent(event);
+        return false;
+    }
+});
+
         TextView hint = createText(getString(R.string.swipe_left_hint), 12, false);
         hint.setGravity(Gravity.CENTER);
         hint.setAlpha(0.7f);
