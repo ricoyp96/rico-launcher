@@ -1,7 +1,6 @@
 # Rico Launcher
 
-Rico Launcher is a minimal Android home screen that stays out of
-your way. No ads, no feeds, no analytics, no accounts, and no cloud
+Rico Launcher is a minimal Android home screen. No ads, no feeds, no analytics, no accounts, and no cloud
 sync.
 
 It is written in pure Java and built entirely from the command
@@ -27,6 +26,7 @@ on an Android phone using Termux.
 - When a searched app is not found on the device, search for it in the app store or on the web instead
 - Long-press an app icon in the drawer for its shortcuts, App info, and Uninstall
 - Long-press empty space on the home screen for Wallpaper and Launcher info
+- Double tap homescreen to sleep (enable it on Accessibility)
 - Rounded dialogs that follow light and dark mode
 - Dynamic color (Android 12+), with a fixed palette on older versions
 - Localized in English and Indonesian
