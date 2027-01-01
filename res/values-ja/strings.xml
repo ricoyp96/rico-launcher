@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="swipe_left_hint">左にスワイプ</string>
+    <string name="dock_empty">デフォルトアプリが見つかりません。</string>
+    <string name="search_hint">アプリを検索</string>
+    <string name="no_apps_found">アプリが見つかりません。</string>
+    <string name="search_store">アプリストアで検索</string>
+    <string name="search_web">ウェブで検索</string>
+    <string name="no_browser">ブラウザが見つかりません</string>
+    <string name="app_cannot_open">アプリを開けませんでした。</string>
+    <string name="app_info">アプリ情報</string>
+    <string name="uninstall">アンインストール</string>
+    <string name="wallpaper">壁紙</string>
+    <string name="launcher_info">ランチャー情報</string>
+</resources>
