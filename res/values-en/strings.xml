@@ -12,4 +12,5 @@
     <string name="uninstall">Uninstall</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="launcher_info">Launcher info</string>
+    <string name="double_tap_sleep_unsupported">Double tap to sleep requires Android 9 or higher</string>
 </resources>

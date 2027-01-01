@@ -26,7 +26,7 @@ on an Android phone using Termux.
 - When a searched app is not found on the device, search for it in the app store or on the web instead
 - Long-press an app icon in the drawer for its shortcuts, App info, and Uninstall
 - Long-press empty space on the home screen for Wallpaper and Launcher info
-- Double tap homescreen to sleep (enable it on Accessibility)
+- Double tap homescreen to sleep on Android 9+ (enable it in Accessibility)
 - Rounded dialogs that follow light and dark mode
 - Dynamic color (Android 12+), with a fixed palette on older versions
 - Localized in English, Indonesian, Hindi and Japanese
@@ -36,6 +36,14 @@ on an Android phone using Termux.
 Rico Launcher is intentionally simple. There are no home screen
 icons to arrange, no drag and drop, and no customizable gestures.
 Apps live in the drawer and are reached by search or by swiping left.
+
+## Get the app
+
+<p>
+  <a href="https://komistore.app/app/?repo=ricoyp96/rico-launcher">
+    <img src="https://raw.githubusercontent.com/OpenHub-Store/GitHub-Store/main/media-resources/ghs_download_badge.png" height="48" alt="Komi Store" />
+  </a>
+</p>
 
 ## Build
 

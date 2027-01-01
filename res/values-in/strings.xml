@@ -12,4 +12,5 @@
     <string name="uninstall">Copot pemasangan</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="launcher_info">Info peluncur</string>
+    <string name="double_tap_sleep_unsupported">Ketuk dua kali untuk mengunci layar memerlukan Android 9 atau lebih baru</string>
 </resources>

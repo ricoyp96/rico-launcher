@@ -446,13 +446,19 @@ public class MainActivity extends Activity {
         });
 
 final GestureDetector tapDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-    @Override
-    public boolean onDoubleTap(MotionEvent e) {
-        if (!LockAccessibilityService.kunciLayarSekarang()) {
-            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        @Override
+        public boolean onDoubleTap(MotionEvent e) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                Toast.makeText(MainActivity.this,
+                        R.string.double_tap_sleep_unsupported,
+                        Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            if (!LockAccessibilityService.kunciLayarSekarang()) {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            }
+            return true;
         }
-        return true;
-    }
 });
 
 spacer.setOnTouchListener(new View.OnTouchListener() {
