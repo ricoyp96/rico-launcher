@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="swipe_left_hint">Geser ke kiri</string>
-    <string name="dock_empty">Tidak ditemukan aplikasi yang cocok.</string>
+    <string name="dock_empty">Tidak ada aplikasi bawaan ditemukan.</string>
     <string name="search_hint">Cari aplikasi</string>
     <string name="no_apps_found">Tidak ada aplikasi yang ditemukan.</string>
     <string name="search_store">Cari di toko aplikasi</string>

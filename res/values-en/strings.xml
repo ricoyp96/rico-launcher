@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="swipe_left_hint">Swipe left</string>
-    <string name="dock_empty">No matching apps found.</string>
+    <string name="dock_empty">No default apps found.</string>
     <string name="search_hint">Search apps</string>
     <string name="no_apps_found">No apps found.</string>
     <string name="search_store">Search in app store</string>

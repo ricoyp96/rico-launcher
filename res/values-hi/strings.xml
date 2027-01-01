@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="swipe_left_hint">बाईं ओर स्वाइप करें</string>
+    <string name="dock_empty">कोई डिफ़ॉल्ट ऐप नहीं मिला।</string>
+    <string name="search_hint">ऐप खोजें</string>
+    <string name="no_apps_found">कोई ऐप नहीं मिला।</string>
+    <string name="search_store">ऐप स्टोर में खोजें</string>
+    <string name="search_web">वेब पर खोजें</string>
+    <string name="no_browser">कोई ब्राउज़र नहीं मिला</string>
+    <string name="app_cannot_open">ऐप नहीं खुल सका।</string>
+    <string name="app_info">ऐप जानकारी</string>
+    <string name="uninstall">अनइंस्टॉल करें</string>
+    <string name="wallpaper">वॉलपेपर</string>
+    <string name="launcher_info">लॉन्चर जानकारी</string>
+</resources>

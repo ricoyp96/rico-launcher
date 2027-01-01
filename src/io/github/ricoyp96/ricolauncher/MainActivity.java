@@ -62,8 +62,7 @@ public class MainActivity extends Activity {
         if (lang == null) {
             lang = Resources.getSystem().getConfiguration().locale.getLanguage();
         }
-        Locale locale = ("in".equals(lang) || "id".equals(lang))
-                ? new Locale("in") : Locale.ENGLISH;
+        Locale locale = new Locale("id".equals(lang) ? "in" : lang);
         Configuration config = new Configuration(base.getResources().getConfiguration());
         config.setLocale(locale);
         super.attachBaseContext(base.createConfigurationContext(config));
