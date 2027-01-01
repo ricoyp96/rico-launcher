@@ -29,7 +29,7 @@ on an Android phone using Termux.
 - Double tap homescreen to sleep (enable it on Accessibility)
 - Rounded dialogs that follow light and dark mode
 - Dynamic color (Android 12+), with a fixed palette on older versions
-- Localized in English and Indonesian
+- Localized in English, Indonesian, Hindi and Japanese
 
 ## Design
 
