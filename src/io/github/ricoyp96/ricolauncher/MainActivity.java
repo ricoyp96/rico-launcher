@@ -14,6 +14,14 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.app.AlertDialog;
+import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
+import android.content.DialogInterface;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.ArrayAdapter;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.ContactsContract;
@@ -78,7 +86,19 @@ public class MainActivity extends Activity {
     private boolean keyboardWatcherSet;
     private List<AppEntry> allApps = new ArrayList<AppEntry>();
     private long lastBackPressTime = 0L;
-    private boolean drawerOpen = false;
+    private static final int PAGE_WIDGET = 0;
+    private static final int PAGE_HOME = 1;
+    private static final int PAGE_DRAWER = 2;
+    private int currentPage = PAGE_HOME;
+    private static final int REQUEST_BIND_WIDGET = 1001;
+    private static final int REQUEST_CONFIGURE_WIDGET = 1002;
+    private AppWidgetManager widgetManager;
+    private AppWidgetHost widgetHost;
+    private GridLayout widgetGrid;
+    private int pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+    private AppWidgetProviderInfo pendingWidgetInfo;
+    private final java.util.List<int[]> widgetEntries =
+            new ArrayList<int[]>();
     private boolean suppressSearchWatcher = false;
 
     private int screenWidth;
@@ -123,21 +143,28 @@ public class MainActivity extends Activity {
         pager = new LinearLayout(this);
         pager.setOrientation(LinearLayout.HORIZONTAL);
 
+        pager.addView(createWidgetPage(), new LinearLayout.LayoutParams(
+                screenWidth, ViewGroup.LayoutParams.MATCH_PARENT));
         pager.addView(createHomePage(), new LinearLayout.LayoutParams(
                 screenWidth, ViewGroup.LayoutParams.MATCH_PARENT));
         pager.addView(createDrawerPage(), new LinearLayout.LayoutParams(
                 screenWidth, ViewGroup.LayoutParams.MATCH_PARENT));
+        pager.setTranslationX(-screenWidth);
 
         FrameLayout root = new FrameLayout(this);
         root.addView(pager, new FrameLayout.LayoutParams(
-                screenWidth * 2, ViewGroup.LayoutParams.MATCH_PARENT));
+                screenWidth * 3, ViewGroup.LayoutParams.MATCH_PARENT));
 
         liftSearch(homeSearch, root);
         liftSearch(drawerSearch, root);
         updateSearchVisibility();
 
         refreshDrawer("");
+        widgetManager = AppWidgetManager.getInstance(this);
+        widgetHost = new AppWidgetHost(this, 1024);
         setContentView(root);
+        loadWidgetEntries();
+        renderWidgets();
         handleAssistIntent(getIntent());
     }
 
@@ -152,8 +179,8 @@ public class MainActivity extends Activity {
             return;
         }
 
-        if (drawerOpen) {
-            goToPage(false, true);
+        if (currentPage != PAGE_HOME) {
+            goToPage(PAGE_HOME, true);
         }
     }
 
@@ -202,8 +229,8 @@ public class MainActivity extends Activity {
                     if (target > 0) {
                         target = 0;
                     }
-                    if (target < -screenWidth) {
-                        target = -screenWidth;
+                    if (target < -screenWidth * 2) {
+                        target = -screenWidth * 2;
                     }
                     pager.setTranslationX(target);
                     return true;
@@ -216,16 +243,17 @@ public class MainActivity extends Activity {
                     dragging = false;
                     float totalDeltaX = event.getX() - touchStartX;
 
-                    boolean goDrawer;
+                    int targetPage;
                     if (totalDeltaX < -dp(60)) {
-                        goDrawer = true;
+                        targetPage = Math.min(PAGE_DRAWER, currentPage + 1);
                     } else if (totalDeltaX > dp(60)) {
-                        goDrawer = false;
+                        targetPage = Math.max(PAGE_WIDGET, currentPage - 1);
                     } else {
-                        goDrawer = pager.getTranslationX() < -screenWidth / 2f;
+                        targetPage = Math.round(
+                                -pager.getTranslationX() / screenWidth);
                     }
 
-                    goToPage(goDrawer, true);
+                    goToPage(targetPage, true);
                     return true;
                 }
                 break;
@@ -321,32 +349,32 @@ public class MainActivity extends Activity {
 
     private void updateSearchVisibility() {
         if (homeSearch != null) {
-            homeSearch.setVisibility(drawerOpen ? View.GONE : View.VISIBLE);
+            homeSearch.setVisibility(currentPage == PAGE_DRAWER ? View.GONE : View.VISIBLE);
         }
         if (drawerSearch != null) {
-            drawerSearch.setVisibility(drawerOpen ? View.VISIBLE : View.GONE);
+            drawerSearch.setVisibility(currentPage == PAGE_DRAWER ? View.VISIBLE : View.GONE);
         }
     }
 
     @Override
     public void onBackPressed() {
-        if (drawerOpen) {
-            goToPage(false, true);
+        if (currentPage != PAGE_HOME) {
+            goToPage(PAGE_HOME, true);
         }
         // Di beranda: diam saja, launcher tidak boleh keluar
     }
 
-    private void goToPage(final boolean drawer, boolean animate) {
+    private void goToPage(final int page, boolean animate) {
         if (homeSearch != null) homeSearch.setCursorVisible(false);
         if (drawerSearch != null) drawerSearch.setCursorVisible(false);
         if (!transferringSearch) hideKeyboard();
-        drawerOpen = drawer;
+        currentPage = page;
         updateSearchVisibility();
-        float targetX = drawer ? -screenWidth : 0f;
+        float targetX = -page * screenWidth;
 
         if (!animate) {
             pager.setTranslationX(targetX);
-            if (!drawer) {
+            if (page != PAGE_DRAWER) {
                 clearSearches();
                 hideKeyboard();
             }
@@ -370,7 +398,7 @@ public class MainActivity extends Activity {
             @Override
             public void onAnimationEnd(Animator animation) {
                 // Bersih-bersih setelah animasi selesai, bukan sebelumnya
-                if (!drawer) {
+                if (page != PAGE_DRAWER) {
                     clearSearches();
                     hideKeyboard();
                     if (homeSearch != null) {
@@ -407,6 +435,405 @@ public class MainActivity extends Activity {
         if (drawerText.length() > 0) {
             refreshDrawer("");
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (widgetHost != null) {
+            widgetHost.startListening();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (widgetHost != null) {
+            widgetHost.stopListening();
+        }
+    }
+
+    private int widgetColumns(AppWidgetProviderInfo info) {
+        int columns;
+        if (android.os.Build.VERSION.SDK_INT >= 31
+                && info.targetCellWidth > 0) {
+            columns = info.targetCellWidth;
+        } else {
+            columns = (info.minWidth + 30) / 70;
+        }
+        return Math.max(1, Math.min(4, columns));
+    }
+
+    private int widgetRows(AppWidgetProviderInfo info) {
+        int rows;
+        if (android.os.Build.VERSION.SDK_INT >= 31
+                && info.targetCellHeight > 0) {
+            rows = info.targetCellHeight;
+        } else {
+            rows = ((info.minResizeHeight > 0
+                    ? info.minResizeHeight : info.minHeight) + 30) / 70;
+        }
+        return Math.max(1, Math.min(6, rows));
+    }
+
+    private void showWidgetPicker() {
+        final java.util.List<AppWidgetProviderInfo> providers =
+                widgetManager.getInstalledProviders();
+        Collections.sort(providers,
+                new Comparator<AppWidgetProviderInfo>() {
+                    @Override
+                    public int compare(AppWidgetProviderInfo a,
+                                       AppWidgetProviderInfo b) {
+                        return a.loadLabel(getPackageManager())
+                                .compareToIgnoreCase(
+                                        b.loadLabel(getPackageManager()));
+                    }
+                });
+
+        String[] labels = new String[providers.size()];
+        for (int i = 0; i < providers.size(); i++) {
+            AppWidgetProviderInfo info = providers.get(i);
+            labels[i] = info.loadLabel(getPackageManager())
+                    + "  (" + widgetColumns(info)
+                    + "x" + widgetRows(info) + ")";
+        }
+
+        new AlertDialog.Builder(this, R.style.DialogTheme)
+                .setTitle(R.string.add_widget)
+                .setAdapter(new ArrayAdapter<String>(this,
+                                android.R.layout.simple_list_item_1, labels) {
+                            @Override
+                            public View getView(int position, View convertView,
+                                                ViewGroup parent) {
+                                TextView item = (TextView) super.getView(
+                                        position, convertView, parent);
+                                item.setTextColor(getColor(R.color.text_primary));
+                                item.setShadowLayer(0, 0, 0, 0);
+                                return item;
+                            }
+                        },
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                startAddingWidget(providers.get(which));
+                            }
+                        })
+                .show();
+    }
+
+    private void startAddingWidget(AppWidgetProviderInfo info) {
+        pendingWidgetInfo = info;
+        pendingWidgetId = widgetHost.allocateAppWidgetId();
+        if (widgetManager.bindAppWidgetIdIfAllowed(
+                pendingWidgetId, info.provider)) {
+            configureOrFinishWidget();
+        } else {
+            Intent intent = new Intent(
+                    AppWidgetManager.ACTION_APPWIDGET_BIND);
+            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    pendingWidgetId);
+            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER,
+                    info.provider);
+            startActivityForResult(intent, REQUEST_BIND_WIDGET);
+        }
+    }
+
+    private void configureOrFinishWidget() {
+        if (pendingWidgetInfo.configure != null) {
+            try {
+                widgetHost.startAppWidgetConfigureActivityForResult(
+                        this, pendingWidgetId, 0,
+                        REQUEST_CONFIGURE_WIDGET, null);
+                return;
+            } catch (Exception exception) {
+            }
+        }
+        finishAddingWidget();
+    }
+
+    private void cancelPendingWidget() {
+        if (pendingWidgetId
+                != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            widgetHost.deleteAppWidgetId(pendingWidgetId);
+        }
+        pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+        pendingWidgetInfo = null;
+    }
+
+    private void finishAddingWidget() {
+        int[] entry = new int[]{pendingWidgetId,
+                widgetColumns(pendingWidgetInfo),
+                widgetRows(pendingWidgetInfo)};
+        widgetEntries.add(entry);
+        pendingWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+        pendingWidgetInfo = null;
+        saveWidgetEntries();
+        renderWidgets();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode,
+                                    Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_BIND_WIDGET) {
+            if (resultCode == RESULT_OK) {
+                configureOrFinishWidget();
+            } else {
+                cancelPendingWidget();
+            }
+        } else if (requestCode == REQUEST_CONFIGURE_WIDGET) {
+            if (resultCode == RESULT_OK) {
+                finishAddingWidget();
+            } else {
+                cancelPendingWidget();
+            }
+        }
+    }
+
+    private void loadWidgetEntries() {
+        widgetEntries.clear();
+        String saved = getSharedPreferences("widgets", MODE_PRIVATE)
+                .getString("entries", "");
+        if (saved.length() == 0) {
+            return;
+        }
+        for (String part : saved.split(";")) {
+            String[] fields = part.split(",");
+            if (fields.length == 3) {
+                widgetEntries.add(new int[]{
+                        Integer.parseInt(fields[0]),
+                        Integer.parseInt(fields[1]),
+                        Integer.parseInt(fields[2])});
+            }
+        }
+    }
+
+    private void saveWidgetEntries() {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < widgetEntries.size(); i++) {
+            int[] entry = widgetEntries.get(i);
+            AppWidgetProviderInfo spanInfo =
+                    widgetManager.getAppWidgetInfo(entry[0]);
+            if (spanInfo != null) {
+                entry[1] = Math.max(1, Math.min(4,
+                        (spanInfo.minWidth + 30) / 70));
+                entry[2] = Math.max(1,
+                        ((spanInfo.minResizeHeight > 0
+                                ? spanInfo.minResizeHeight
+                                : spanInfo.minHeight) + 30) / 70);
+            }
+            if (i > 0) {
+                builder.append(';');
+            }
+            builder.append(entry[0]).append(',')
+                    .append(entry[1]).append(',')
+                    .append(entry[2]);
+        }
+        getSharedPreferences("widgets", MODE_PRIVATE).edit()
+                .putString("entries", builder.toString()).apply();
+    }
+
+    private void renderWidgets() {
+        if (widgetGrid == null || widgetHost == null) {
+            return;
+        }
+        widgetGrid.removeAllViews();
+        int cell = (screenWidth - dp(36)) / 4;
+
+        for (int i = 0; i < widgetEntries.size(); i++) {
+            final int index = i;
+            int[] entry = widgetEntries.get(i);
+            AppWidgetProviderInfo info =
+                    widgetManager.getAppWidgetInfo(entry[0]);
+            if (info == null) {
+                continue;
+            }
+
+
+            AppWidgetHostView hostView = widgetHost.createView(
+                    this, entry[0], info);
+            hostView.setAppWidget(entry[0], info);
+            float density = getResources().getDisplayMetrics().density;
+            int wDp = (int) ((cell * entry[1] - dp(8)) / density);
+            int hDp = (int) ((cell * entry[2] - dp(8)) / density);
+            android.os.Bundle opts = new android.os.Bundle();
+            opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp);
+            opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp);
+            opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp);
+            opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp);
+            hostView.updateAppWidgetOptions(opts);
+
+            GridLayout.LayoutParams params =
+                    new GridLayout.LayoutParams();
+            params.width = cell * entry[1] - dp(8);
+            params.height = cell * entry[2] - dp(8);
+            params.setMargins(dp(4), dp(4), dp(4), dp(4));
+            params.setGravity(Gravity.FILL);
+            params.columnSpec = GridLayout.spec(
+                    GridLayout.UNDEFINED, entry[1]);
+            params.rowSpec = GridLayout.spec(
+                    GridLayout.UNDEFINED, entry[2]);
+            View wrapper = wrapWidget(hostView, index);
+            wrapper.setLayoutParams(params);
+            widgetGrid.addView(wrapper);
+        }
+    }
+    private View wrapWidget(View hostView, final int index) {
+        FrameLayout wrapper = new FrameLayout(this) {
+            private float downX;
+            private float downY;
+            private boolean longPressed;
+            private final Runnable longPress = new Runnable() {
+                @Override
+                public void run() {
+                    longPressed = true;
+                        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                        animate().scaleX(0.97f).scaleY(0.97f).setDuration(120).start();
+                }
+            };
+
+            @Override
+            public boolean dispatchTouchEvent(
+                    android.view.MotionEvent event) {
+                switch (event.getAction()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        downX = event.getRawX();
+                        downY = event.getRawY();
+                        longPressed = false;
+                        postDelayed(longPress, 550);
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                        break;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        if (Math.abs(event.getRawX() - downX) > dp(12)
+                                || Math.abs(event.getRawY() - downY)
+                                        > dp(12)) {
+                            removeCallbacks(longPress);
+                        longPressed = false;
+                        }
+                        break;
+                    case android.view.MotionEvent.ACTION_UP:
+                    removeCallbacks(longPress);
+                    if (longPressed) {
+                        longPressed = false;
+                        animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                        confirmRemoveWidget(index);
+                        return true;
+                    }
+                    break;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    removeCallbacks(longPress);
+                    longPressed = false;
+                    break;
+                }
+                return super.dispatchTouchEvent(event);
+            }
+        };
+        wrapper.addView(hostView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        return wrapper;
+    }
+
+    private void confirmRemoveWidget(final int index) {
+        new AlertDialog.Builder(this, R.style.DialogTheme)
+                .setTitle(R.string.remove_widget)
+                .setPositiveButton(R.string.remove,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog,
+                                                int which) {
+                                int[] entry = widgetEntries.get(index);
+                                widgetHost.deleteAppWidgetId(entry[0]);
+                                widgetEntries.set(index,
+                                        new int[]{0, entry[1], entry[2]});
+                                saveWidgetEntries();
+                                renderWidgets();
+                            }
+                        })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+    // ---------- Widget page (test stage) ----------
+
+    private View createWidgetPage() {
+        LinearLayout page = createPage();
+
+        View searchSpacer = new View(this);
+        page.addView(searchSpacer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(80)));
+
+        ScrollView scrollView = new ScrollView(this);
+        page.addView(scrollView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        widgetGrid = new GridLayout(this);
+        GridLayout grid = widgetGrid;
+        grid.setColumnCount(4);
+        scrollView.addView(grid, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+
+        TextView addButton = createText(getString(R.string.add_widget), 15, true);
+        addButton.setGravity(Gravity.CENTER);
+        addButton.setTextColor(getColor(R.color.text_primary));
+        addButton.setShadowLayer(0, 0, 0, 0);
+        addButton.setPadding(dp(18), dp(10), dp(18), dp(10));
+        addButton.setClickable(true);
+        applyDrawableBackground(addButton, "bg_input");
+        addButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showWidgetPicker();
+            }
+        });
+        LinearLayout.LayoutParams buttonParams =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonParams.topMargin = dp(12);
+        buttonParams.bottomMargin = dp(12);
+        page.addView(addButton, buttonParams);
+        return page;
+    }
+
+    private View createTestSlot(int columns, int rows, int cell,
+                                boolean empty) {
+        TextView slot = createText(empty ? "+" : columns + "x" + rows,
+                empty ? 24 : 16, false);
+        slot.setGravity(Gravity.CENTER);
+        slot.setAlpha(empty ? 0.55f : 0.8f);
+
+        GradientDrawable background = new GradientDrawable();
+        background.setCornerRadius(dp(16));
+        if (empty) {
+            background.setStroke(dp(1), Color.argb(120, 128, 128, 128),
+                    dp(6), dp(4));
+        } else {
+            background.setColor(Color.argb(35, 128, 128, 128));
+        }
+        slot.setBackground(background);
+
+        slot.setClickable(empty);
+        if (empty) {
+            slot.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    Toast.makeText(MainActivity.this, "Empty slot 1x2",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+        params.width = cell * columns - dp(8);
+        params.height = cell * rows - dp(8);
+        params.setMargins(dp(4), dp(4), dp(4), dp(4));
+        params.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, columns);
+        params.rowSpec = GridLayout.spec(GridLayout.UNDEFINED, rows);
+        slot.setLayoutParams(params);
+        return slot;
     }
 
     // ---------- Halaman Beranda ----------
@@ -542,7 +969,7 @@ spacer.setOnTouchListener(new View.OnTouchListener() {
 
         refreshDrawer(query);
         transferringSearch = true;
-        goToPage(true, true);
+        goToPage(PAGE_DRAWER, true);
         transferringSearch = false;
 
         drawerSearch.setCursorVisible(true);

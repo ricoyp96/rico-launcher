@@ -13,4 +13,8 @@
     <string name="wallpaper">壁紙</string>
     <string name="launcher_info">ランチャー情報</string>
     <string name="double_tap_sleep_unsupported">ダブルタップで画面をオフにするにはAndroid 9以降が必要です</string>
+    <string name="add_widget">ウィジェットを追加</string>
+    <string name="remove_widget">ウィジェットを削除しますか？</string>
+    <string name="remove">削除</string>
+    <string name="cancel">キャンセル</string>
 </resources>

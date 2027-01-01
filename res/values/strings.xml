@@ -13,4 +13,8 @@
     <string name="wallpaper">Wallpaper</string>
     <string name="launcher_info">Launcher info</string>
     <string name="double_tap_sleep_unsupported">Double tap to sleep requires Android 9 or higher</string>
+    <string name="add_widget">Add widget</string>
+    <string name="remove_widget">Remove widget?</string>
+    <string name="remove">Remove</string>
+    <string name="cancel">Cancel</string>
 </resources>

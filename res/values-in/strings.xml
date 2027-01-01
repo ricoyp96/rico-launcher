@@ -13,4 +13,8 @@
     <string name="wallpaper">Wallpaper</string>
     <string name="launcher_info">Info peluncur</string>
     <string name="double_tap_sleep_unsupported">Ketuk dua kali untuk mengunci layar memerlukan Android 9 atau lebih baru</string>
+    <string name="add_widget">Tambah widget</string>
+    <string name="remove_widget">Hapus widget?</string>
+    <string name="remove">Hapus</string>
+    <string name="cancel">Batal</string>
 </resources>

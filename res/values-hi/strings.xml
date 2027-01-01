@@ -13,4 +13,8 @@
     <string name="wallpaper">वॉलपेपर</string>
     <string name="launcher_info">लॉन्चर जानकारी</string>
     <string name="double_tap_sleep_unsupported">स्क्रीन बंद करने के लिए डबल टैप हेतु Android 9 या नया संस्करण आवश्यक है</string>
+    <string name="add_widget">विजेट जोड़ें</string>
+    <string name="remove_widget">विजेट हटाएँ?</string>
+    <string name="remove">हटाएँ</string>
+    <string name="cancel">रद्द करें</string>
 </resources>
