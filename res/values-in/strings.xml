@@ -20,4 +20,7 @@
     <string name="widget_remove">Hapus widget</string>
     <string name="widget_size_title">Ukuran widget (lebar x tinggi)</string>
     <string name="widget_empty_hint">Tekan ikon + untuk menambahkan widget</string>
+    <string name="icon_shape">Bentuk ikon</string>
+    <string name="icon_shape_system">Bawaan sistem</string>
+    <string name="icon_shape_circle">Bulat</string>
 </resources>

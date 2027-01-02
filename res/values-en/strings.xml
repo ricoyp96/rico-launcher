@@ -20,4 +20,7 @@
     <string name="widget_remove">Remove widget</string>
     <string name="widget_size_title">Widget size (width x height)</string>
     <string name="widget_empty_hint">Tap the + icon to add a widget</string>
+    <string name="icon_shape">Icon shape</string>
+    <string name="icon_shape_system">System default</string>
+    <string name="icon_shape_circle">Circle</string>
 </resources>

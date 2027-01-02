@@ -1368,7 +1368,11 @@ spacer.setOnTouchListener(new View.OnTouchListener() {
         item.setFocusable(true);
 
         ImageView iconView = new ImageView(this);
-        iconView.setImageBitmap(getCircularIcon(app));
+        if (getSharedPreferences("settings", MODE_PRIVATE).getBoolean("circular_icons", false)) {
+            iconView.setImageBitmap(getCircularIcon(app));
+        } else {
+            iconView.setImageDrawable(app.icon);
+        }
         iconView.setContentDescription(displayLabel);
         item.addView(iconView, new LinearLayout.LayoutParams(dp(52), dp(52)));
 
@@ -1408,26 +1412,52 @@ spacer.setOnTouchListener(new View.OnTouchListener() {
         new android.app.AlertDialog.Builder(this, R.style.DialogTheme)
                 .setItems(new CharSequence[]{
                         getString(R.string.wallpaper),
-                        getString(R.string.launcher_info)},
+                        getString(R.string.icon_shape), getString(R.string.launcher_info)},
                         new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface dialog,
                                         int which) {
-                        if (which == 0) {
-                            chooseWallpaper();
-                        } else {
+			if (which == 0) {
+			    chooseWallpaper();
+			} else if (which == 2) {
                             Intent intent = new Intent(
                                     android.provider.Settings
-                                            .ACTION_APPLICATION_DETAILS_SETTINGS);
+                                    .ACTION_APPLICATION_DETAILS_SETTINGS);
                             intent.setData(Uri.parse(
                                     "package:" + getPackageName()));
                             startActivity(intent);
-                        }
+	                } else {
+        	            chooseIconShape();
+	                }
                     }
                 })
                 .show();
     }
-
+private void chooseIconShape() {
+    boolean circular = getSharedPreferences("settings", MODE_PRIVATE)
+            .getBoolean("circular_icons", false);
+    CharSequence[] items = new CharSequence[]{
+            getString(R.string.icon_shape_system),
+            getString(R.string.icon_shape_circle)
+    };
+    new android.app.AlertDialog.Builder(this, R.style.DialogTheme)
+            .setTitle(R.string.icon_shape)
+            .setSingleChoiceItems(items, circular ? 1 : 0,
+                    new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(
+                                android.content.DialogInterface dialog,
+                                int which) {
+                            getSharedPreferences("settings", MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("circular_icons", which == 1)
+                                    .apply();
+                            dialog.dismiss();
+                            recreate();
+                        }
+                    })
+            .show();
+}
     private void chooseWallpaper() {
         try {
             Intent intent = new Intent(Intent.ACTION_SET_WALLPAPER);

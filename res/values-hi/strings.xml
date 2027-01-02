@@ -20,4 +20,7 @@
     <string name="widget_remove">विजेट हटाएँ</string>
     <string name="widget_size_title">विजेट का आकार (चौड़ाई x ऊँचाई)</string>
     <string name="widget_empty_hint">विजेट जोड़ने के लिए + आइकन दबाएँ</string>
+    <string name="icon_shape">आइकन आकार</string>
+    <string name="icon_shape_system">सिस्टम डिफ़ॉल्ट</string>
+    <string name="icon_shape_circle">गोल</string>
 </resources>

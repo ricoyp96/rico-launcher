@@ -20,4 +20,7 @@
     <string name="widget_remove">ウィジェットを削除</string>
     <string name="widget_size_title">ウィジェットのサイズ（幅 x 高さ）</string>
     <string name="widget_empty_hint">+ アイコンをタップしてウィジェットを追加</string>
+    <string name="icon_shape">アイコンの形</string>
+    <string name="icon_shape_system">システム標準</string>
+    <string name="icon_shape_circle">円形</string>
 </resources>
