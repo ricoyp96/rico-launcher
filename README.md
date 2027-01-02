@@ -22,14 +22,16 @@ on an Android phone using Termux.
 - Clean home screen with a search box
 - Widgets screen, opened by swiping right
 - App drawer with live search, opened by swiping left
+- Resizable widgets by long-press a widget and pick its size from the menu
 - Typing in the home search box jumps straight into the drawer,
   carrying your text with it
 - Long-press Home opens the drawer with the keyboard already up,
   from any app, when Rico Launcher is set as the assist app
 - When a searched app is not found on the device, search for it in the app store or on the web instead
 - Long-press an app icon in the drawer for its shortcuts, App info, and Uninstall
-- Long-press empty space on the home screen for Wallpaper and Launcher info
+- Long-press empty space on the home screen for Wallpaper, Icon shape, and Launcher info
 - Double tap homescreen to sleep on Android 9+ (enable it in Accessibility)
+- Icon shape option (system default or circle) in the long-press menu
 - Rounded dialogs that follow light and dark mode
 - Dynamic color (Android 12+), with a fixed palette on older versions
 - Localized in English, Indonesian, Hindi and Japanese
