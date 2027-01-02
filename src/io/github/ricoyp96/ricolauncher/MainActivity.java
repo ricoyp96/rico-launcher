@@ -741,10 +741,20 @@ public class MainActivity extends Activity {
         tileParams.height = dp(70) - dp(8);
         tileParams.setMargins(dp(4), dp(4), dp(4), dp(4));
         tileParams.setGravity(Gravity.FILL);
-        tileParams.columnSpec = GridLayout.spec(
-                widgetEntries.isEmpty() ? 0 : GridLayout.UNDEFINED, 1);
-        tileParams.rowSpec = GridLayout.spec(
-                widgetEntries.isEmpty() ? 0 : GridLayout.UNDEFINED, 1);
+        int tileRow = 0;
+        int tileCol = 0;
+        boolean tileFound = false;
+        for (int r = 0; r < 64 && !tileFound; r++) {
+            for (int c = 0; c < 4 && !tileFound; c++) {
+                if (!occupied[r][c]) {
+                    tileRow = r;
+                    tileCol = c;
+                    tileFound = true;
+                }
+            }
+        }
+        tileParams.columnSpec = GridLayout.spec(tileCol, 1);
+        tileParams.rowSpec = GridLayout.spec(tileRow, 1);
         addTile.setLayoutParams(tileParams);
         addTile.setOnClickListener(new View.OnClickListener() {
             @Override
