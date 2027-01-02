@@ -787,14 +787,20 @@ public class MainActivity extends Activity {
                         downY = event.getRawY();
                         longPressed = false;
                         postDelayed(longPress, 550);
-                    getParent().requestDisallowInterceptTouchEvent(false);
+                        getParent().requestDisallowInterceptTouchEvent(true);
                         break;
                     case android.view.MotionEvent.ACTION_MOVE:
-                        if (Math.abs(event.getRawX() - downX) > dp(12)
+                        if (longPressed
+                                && Math.abs(event.getRawX() - downX) < dp(64)
+                                && Math.abs(event.getRawY() - downY) < dp(64)) {
+                            break;
+                        }
+                        if (Math.abs(event.getRawX() - downX) > dp(24)
                                 || Math.abs(event.getRawY() - downY)
-                                        > dp(12)) {
+                                        > dp(24)) {
                             removeCallbacks(longPress);
-                        longPressed = false;
+                            longPressed = false;
+                            getParent().requestDisallowInterceptTouchEvent(false);
                         }
                         break;
                     case android.view.MotionEvent.ACTION_UP:
@@ -807,9 +813,13 @@ public class MainActivity extends Activity {
                     }
                     break;
                 case android.view.MotionEvent.ACTION_CANCEL:
-                    removeCallbacks(longPress);
-                    longPressed = false;
-                    break;
+                        removeCallbacks(longPress);
+                        if (longPressed) {
+                            longPressed = false;
+                            animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                            showWidgetMenu(index);
+                        }
+                        break;
                 }
                 return super.dispatchTouchEvent(event);
             }
@@ -817,6 +827,7 @@ public class MainActivity extends Activity {
         wrapper.addView(hostView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+        wrapper.setClickable(true);
         return wrapper;
     }
 
