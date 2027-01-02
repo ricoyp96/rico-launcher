@@ -3,6 +3,10 @@ package io.github.ricoyp96.ricolauncher;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.os.Build;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Path;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.app.LocaleManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -52,6 +56,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -85,6 +90,8 @@ public class MainActivity extends Activity {
     private boolean transferringSearch;
     private boolean keyboardWatcherSet;
     private List<AppEntry> allApps = new ArrayList<AppEntry>();
+    private final HashMap<String, Bitmap> circularIconCache =
+        new HashMap<String, Bitmap>();
     private long lastBackPressTime = 0L;
     private static final int PAGE_WIDGET = 0;
     private static final int PAGE_HOME = 1;
@@ -107,6 +114,50 @@ public class MainActivity extends Activity {
     private float startTranslationX;
     private boolean dragging = false;
     private ValueAnimator snapAnimator;
+
+private Bitmap getCircularIcon(AppEntry app) {
+    Bitmap cached = circularIconCache.get(app.packageName);
+    if (cached != null) {
+        return cached;
+    }
+    Bitmap created = makeCircularIcon(app.icon, dp(56));
+    circularIconCache.put(app.packageName, created);
+    return created;
+}
+
+private Bitmap makeCircularIcon(Drawable icon, int size) {
+    Bitmap bmp = Bitmap.createBitmap(size, size,
+            Bitmap.Config.ARGB_8888);
+    Canvas canvas = new Canvas(bmp);
+
+    Path clip = new Path();
+    clip.addCircle(size / 2f, size / 2f, size / 2f,
+            Path.Direction.CW);
+    canvas.clipPath(clip);
+
+    if (Build.VERSION.SDK_INT >= 26
+            && icon instanceof AdaptiveIconDrawable) {
+        AdaptiveIconDrawable adaptive =
+                (AdaptiveIconDrawable) icon;
+        int inset = -size / 6;
+        Drawable bg = adaptive.getBackground();
+        Drawable fg = adaptive.getForeground();
+        if (bg != null) {
+            bg.setBounds(inset, inset, size - inset, size - inset);
+            bg.draw(canvas);
+        }
+        if (fg != null) {
+            fg.setBounds(inset, inset, size - inset, size - inset);
+            fg.draw(canvas);
+        }
+    } else {
+        canvas.drawColor(Color.WHITE);
+        int pad = size / 8;
+        icon.setBounds(pad, pad, size - pad, size - pad);
+        icon.draw(canvas);
+    }
+    return bmp;
+}
 
     private static class AppEntry {
         String packageName;
@@ -1317,7 +1368,7 @@ spacer.setOnTouchListener(new View.OnTouchListener() {
         item.setFocusable(true);
 
         ImageView iconView = new ImageView(this);
-        iconView.setImageDrawable(app.icon);
+        iconView.setImageBitmap(getCircularIcon(app));
         iconView.setContentDescription(displayLabel);
         item.addView(iconView, new LinearLayout.LayoutParams(dp(52), dp(52)));
 
