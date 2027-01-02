@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="swipe_left_hint">Swipe left</string>
     <string name="dock_empty">No default apps found.</string>
     <string name="search_hint">Search apps</string>
     <string name="no_apps_found">No apps found.</string>
@@ -17,4 +16,8 @@
     <string name="remove_widget">Remove widget?</string>
     <string name="remove">Remove</string>
     <string name="cancel">Cancel</string>
+    <string name="widget_resize">Resize</string>
+    <string name="widget_remove">Remove widget</string>
+    <string name="widget_size_title">Widget size (width x height)</string>
+    <string name="widget_empty_hint">Tap the + icon to add a widget</string>
 </resources>

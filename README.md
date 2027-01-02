@@ -18,6 +18,7 @@ on an Android phone using Termux.
 ## Features
 
 - Clean home screen with a search box
+- Home screen widgets, added with the + button and removed with a long-press
 - App drawer with live search, opened by swiping left
 - Typing in the home search box jumps straight into the drawer,
   carrying your text with it

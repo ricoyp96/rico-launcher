@@ -470,8 +470,8 @@ public class MainActivity extends Activity {
                 && info.targetCellHeight > 0) {
             rows = info.targetCellHeight;
         } else {
-            rows = ((info.minResizeHeight > 0
-                    ? info.minResizeHeight : info.minHeight) + 30) / 70;
+            rows = ((info.minHeight > 0
+                    ? info.minHeight : info.minHeight) + 30) / 70;
         }
         return Math.max(1, Math.min(6, rows));
     }
@@ -615,12 +615,12 @@ public class MainActivity extends Activity {
             int[] entry = widgetEntries.get(i);
             AppWidgetProviderInfo spanInfo =
                     widgetManager.getAppWidgetInfo(entry[0]);
-            if (spanInfo != null) {
+            if (spanInfo != null && (entry[1] <= 0 || entry[2] <= 0)) {
                 entry[1] = Math.max(1, Math.min(4,
                         (spanInfo.minWidth + 30) / 70));
                 entry[2] = Math.max(1,
-                        ((spanInfo.minResizeHeight > 0
-                                ? spanInfo.minResizeHeight
+                        ((spanInfo.minHeight > 0
+                                ? spanInfo.minHeight
                                 : spanInfo.minHeight) + 30) / 70);
             }
             if (i > 0) {
@@ -638,8 +638,31 @@ public class MainActivity extends Activity {
         if (widgetGrid == null || widgetHost == null) {
             return;
         }
+        boolean pruned = false;
+        for (int i = widgetEntries.size() - 1; i >= 0; i--) {
+            if (widgetManager.getAppWidgetInfo(
+                    widgetEntries.get(i)[0]) == null) {
+                widgetEntries.remove(i);
+                pruned = true;
+            }
+        }
+        if (pruned) {
+            saveWidgetEntries();
+        }
         widgetGrid.removeAllViews();
+        if (widgetEntries.isEmpty()) {
+            TextView emptyHint = createText(
+                    getString(R.string.widget_empty_hint), 16, false);
+            emptyHint.setGravity(Gravity.CENTER);
+            emptyHint.setAlpha(0.6f);
+            GridLayout.LayoutParams hintParams = new GridLayout.LayoutParams(
+                    GridLayout.spec(1), GridLayout.spec(0, 4));
+            hintParams.width = getResources().getDisplayMetrics().widthPixels - dp(32);
+            hintParams.height = dp(420);
+            widgetGrid.addView(emptyHint, hintParams);
+        }
         int cell = (screenWidth - dp(36)) / 4;
+        boolean[][] occupied = new boolean[64][4];
 
         for (int i = 0; i < widgetEntries.size(); i++) {
             final int index = i;
@@ -656,7 +679,7 @@ public class MainActivity extends Activity {
             hostView.setAppWidget(entry[0], info);
             float density = getResources().getDisplayMetrics().density;
             int wDp = (int) ((cell * entry[1] - dp(8)) / density);
-            int hDp = (int) ((cell * entry[2] - dp(8)) / density);
+            int hDp = (int) ((dp(70) * entry[2] - dp(8)) / density);
             android.os.Bundle opts = new android.os.Bundle();
             opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp);
             opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp);
@@ -664,20 +687,72 @@ public class MainActivity extends Activity {
             opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp);
             hostView.updateAppWidgetOptions(opts);
 
+            int placeRow = 0;
+            int placeCol = 0;
+            boolean found = false;
+            for (int r = 0; r < 64 && !found; r++) {
+                for (int c = 0; c + entry[1] <= 4 && !found; c++) {
+                    boolean free = true;
+                    for (int dr = 0; dr < entry[2] && free; dr++) {
+                        for (int dc = 0; dc < entry[1]; dc++) {
+                            if (occupied[r + dr][c + dc]) {
+                                free = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (free) {
+                        placeRow = r;
+                        placeCol = c;
+                        found = true;
+                    }
+                }
+            }
+            for (int dr = 0; dr < entry[2]; dr++) {
+                for (int dc = 0; dc < entry[1]; dc++) {
+                    occupied[placeRow + dr][placeCol + dc] = true;
+                }
+            }
             GridLayout.LayoutParams params =
                     new GridLayout.LayoutParams();
             params.width = cell * entry[1] - dp(8);
-            params.height = cell * entry[2] - dp(8);
+            params.height = dp(70) * entry[2] - dp(8);
             params.setMargins(dp(4), dp(4), dp(4), dp(4));
             params.setGravity(Gravity.FILL);
-            params.columnSpec = GridLayout.spec(
-                    GridLayout.UNDEFINED, entry[1]);
-            params.rowSpec = GridLayout.spec(
-                    GridLayout.UNDEFINED, entry[2]);
+            params.columnSpec = GridLayout.spec(placeCol, entry[1]);
+            params.rowSpec = GridLayout.spec(placeRow, entry[2]);
             View wrapper = wrapWidget(hostView, index);
             wrapper.setLayoutParams(params);
             widgetGrid.addView(wrapper);
         }
+
+        TextView addTile = createText("+", 28, false);
+        addTile.setGravity(Gravity.CENTER);
+        addTile.setTextColor(0x66FFFFFF);
+        android.graphics.drawable.GradientDrawable tileBg =
+                new android.graphics.drawable.GradientDrawable();
+        tileBg.setColor(0x00000000);
+        tileBg.setCornerRadius(dp(16));
+        tileBg.setStroke(dp(1), 0x33FFFFFF, dp(4), dp(4));
+        addTile.setBackground(tileBg);
+        GridLayout.LayoutParams tileParams =
+                new GridLayout.LayoutParams();
+        tileParams.width = cell - dp(8);
+        tileParams.height = dp(70) - dp(8);
+        tileParams.setMargins(dp(4), dp(4), dp(4), dp(4));
+        tileParams.setGravity(Gravity.FILL);
+        tileParams.columnSpec = GridLayout.spec(
+                widgetEntries.isEmpty() ? 0 : GridLayout.UNDEFINED, 1);
+        tileParams.rowSpec = GridLayout.spec(
+                widgetEntries.isEmpty() ? 0 : GridLayout.UNDEFINED, 1);
+        addTile.setLayoutParams(tileParams);
+        addTile.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                showWidgetPicker();
+            }
+        });
+        widgetGrid.addView(addTile);
     }
     private View wrapWidget(View hostView, final int index) {
         FrameLayout wrapper = new FrameLayout(this) {
@@ -717,7 +792,7 @@ public class MainActivity extends Activity {
                     if (longPressed) {
                         longPressed = false;
                         animate().scaleX(1f).scaleY(1f).setDuration(120).start();
-                        confirmRemoveWidget(index);
+                        showWidgetMenu(index);
                         return true;
                     }
                     break;
@@ -733,6 +808,41 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         return wrapper;
+    }
+
+
+    private void showWidgetMenu(final int index) {
+        new AlertDialog.Builder(this, R.style.DialogTheme)
+                .setItems(new String[]{getString(R.string.widget_resize), getString(R.string.widget_remove)},
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                if (which == 0) showWidgetResize(index);
+                                else confirmRemoveWidget(index);
+                            }
+                        })
+                .show();
+    }
+
+    private void showWidgetResize(final int index) {
+        final String[] labels = new String[16];
+        int n = 0;
+        for (int h = 1; h <= 4; h++)
+            for (int w = 1; w <= 4; w++)
+                labels[n++] = w + " x " + h;
+        new AlertDialog.Builder(this, R.style.DialogTheme)
+                .setTitle(R.string.widget_size_title)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        int[] entry = widgetEntries.get(index);
+                        entry[1] = (which % 4) + 1;
+                        entry[2] = (which / 4) + 1;
+                        saveWidgetEntries();
+                        renderWidgets();
+                    }
+                })
+                .show();
     }
 
     private void confirmRemoveWidget(final int index) {
@@ -775,26 +885,16 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
 
-        TextView addButton = createText(getString(R.string.add_widget), 15, true);
-        addButton.setGravity(Gravity.CENTER);
-        addButton.setTextColor(getColor(R.color.text_primary));
-        addButton.setShadowLayer(0, 0, 0, 0);
-        addButton.setPadding(dp(18), dp(10), dp(18), dp(10));
-        addButton.setClickable(true);
-        applyDrawableBackground(addButton, "bg_input");
-        addButton.setOnClickListener(new View.OnClickListener() {
+        View.OnLongClickListener addWidgetLongPress =
+                new View.OnLongClickListener() {
             @Override
-            public void onClick(View view) {
+            public boolean onLongClick(View view) {
+                view.performHapticFeedback(
+                        android.view.HapticFeedbackConstants.LONG_PRESS);
                 showWidgetPicker();
+                return true;
             }
-        });
-        LinearLayout.LayoutParams buttonParams =
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
-        buttonParams.topMargin = dp(12);
-        buttonParams.bottomMargin = dp(12);
-        page.addView(addButton, buttonParams);
+        };
         return page;
     }
 
@@ -896,12 +996,6 @@ spacer.setOnTouchListener(new View.OnTouchListener() {
     }
 });
 
-        TextView hint = createText(getString(R.string.swipe_left_hint), 12, false);
-        hint.setGravity(Gravity.CENTER);
-        hint.setAlpha(0.7f);
-        page.addView(hint, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
 
         GridLayout dock = createGrid();
         dock.setPadding(dp(8), dp(8), dp(8), dp(8));

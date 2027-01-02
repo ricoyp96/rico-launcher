@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="swipe_left_hint">左にスワイプ</string>
     <string name="dock_empty">デフォルトアプリが見つかりません。</string>
     <string name="search_hint">アプリを検索</string>
     <string name="no_apps_found">アプリが見つかりません。</string>
@@ -17,4 +16,8 @@
     <string name="remove_widget">ウィジェットを削除しますか？</string>
     <string name="remove">削除</string>
     <string name="cancel">キャンセル</string>
+    <string name="widget_resize">サイズ変更</string>
+    <string name="widget_remove">ウィジェットを削除</string>
+    <string name="widget_size_title">ウィジェットのサイズ（幅 x 高さ）</string>
+    <string name="widget_empty_hint">+ アイコンをタップしてウィジェットを追加</string>
 </resources>
