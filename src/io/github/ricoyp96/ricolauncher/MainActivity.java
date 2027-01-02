@@ -846,9 +846,9 @@ public class MainActivity extends Activity {
     }
 
     private void showWidgetResize(final int index) {
-        final String[] labels = new String[16];
+        final String[] labels = new String[24];
         int n = 0;
-        for (int h = 1; h <= 4; h++)
+        for (int h = 1; h <= 6; h++)
             for (int w = 1; w <= 4; w++)
                 labels[n++] = w + " x " + h;
         new AlertDialog.Builder(this, R.style.DialogTheme)
