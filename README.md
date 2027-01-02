@@ -10,15 +10,17 @@ on an Android phone using Termux.
 
 ## Screenshots
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/eb28dfbe-46ac-4dd6-9c30-b4c99bf18c67" width="30%" alt="Home screen">
-  <img src="https://github.com/user-attachments/assets/dccd0377-954c-4de3-af3d-a1e56de8c15b" width="30%" alt="App drawer">
-  <img src="https://github.com/user-attachments/assets/4e6c631b-3480-4c9a-9cec-0f25898c955c" width="30%" alt="Search">
+  <img src="https://github.com/user-attachments/assets/27a0467c-a9cb-43af-977b-ac80321c63a0" width="30%" alt="Widget screen">
+  <img src="https://github.com/user-attachments/assets/1f24495c-c528-4d70-8f4e-cca1d957ccde"
+ width="30%" alt="Home screen">
+  <img src="https://github.com/user-attachments/assets/aad40d18-6328-4463-b3cf-8e3c124b19fb"
+ width="30%" alt="App Drawer">
 </p>
 
 ## Features
 
 - Clean home screen with a search box
-- Home screen widgets, added with the + button and removed with a long-press
+- Widgets screen, opened by swiping right
 - App drawer with live search, opened by swiping left
 - Typing in the home search box jumps straight into the drawer,
   carrying your text with it
