@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Atap joglo tingkat atas -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42,27 L66,27 L72,37 L36,37 Z" />
+
+    <!-- Atap joglo tingkat bawah -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,41 L74,41 L86,53 L22,53 Z" />
+
+    <!-- Huruf H ceper -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,58 h11 v9 h30 v-9 h11 v24 h-11 v-9 h-30 v9 h-11 Z" />
+</vector>
